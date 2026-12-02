@@ -24,9 +24,30 @@ export function hydrate() {
         const modalLinkLabel = document.getElementById('modal-link-label');
         const modalCloseBtn = document.getElementById('modal-close-btn');
         const modalCloseBtn2 = document.getElementById('modal-close-btn-2');
+        const modalMaxBtn = document.getElementById('modal-maximize-btn');
+        const modalTitleBar = modalWindowTitle ? modalWindowTitle.closest('div') : null;
 
         function slugify(text) {
             return text.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') + '.exe';
+        }
+
+        let maximized = false;
+        let carouselOn = false;
+
+        function setMaximized(on) {
+            maximized = on;
+            projectModal.style.padding = on ? '0' : '';
+            projectModalWindow.style.width = on ? '100%' : '';
+            projectModalWindow.style.height = on ? '100%' : '';
+            projectModalWindow.style.maxWidth = on ? 'none' : '';
+            projectModalWindow.style.maxHeight = on ? 'none' : '';
+            projectModalWindow.style.borderRadius = on ? '0' : '';
+            projectModalWindow.style.borderWidth = on ? '0' : '';
+            modalImg.classList.toggle('md:max-h-[70vh]', carouselOn && !on);
+            if (modalMaxBtn) {
+                modalMaxBtn.setAttribute('aria-pressed', String(on));
+                modalMaxBtn.title = on ? 'Exit full screen' : 'Full screen';
+            }
         }
 
         let slides = [];
@@ -42,24 +63,50 @@ export function hydrate() {
             if (modalImg.complete) modalImg.style.opacity = '1';
         }
 
-        function goToSlide(index, animate) {
+        const SLIDE_MS = 220;
+        let slideAnim = null;
+
+        function goToSlide(index, animate, direction) {
             if (!slides.length) return;
-            slideIndex = (index + slides.length) % slides.length;
-            clearTimeout(slideTimer);
+            const next = (index + slides.length) % slides.length;
+            const dir = direction || (index < slideIndex ? -1 : 1);
+            slideIndex = next;
             const token = ++slideToken;
-            if (!animate) {
+            if (slideAnim) {
+                slideAnim.cancel();
+                slideAnim = null;
+            }
+            if (!animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
                 modalImg.style.opacity = '1';
                 renderSlide();
                 return;
             }
             const loader = new Image();
-            const reveal = () => {
+            const start = () => {
                 if (token !== slideToken) return;
-                modalImg.style.opacity = '0';
-                slideTimer = setTimeout(renderSlide, 150);
+                // Slide current image out (next -> left, prev -> right)
+                const out = modalImg.animate(
+                    [{ transform: 'translateX(0)' }, { transform: 'translateX(' + (-dir * 110) + '%)' }],
+                    { duration: SLIDE_MS, easing: 'ease-in', fill: 'forwards' }
+                );
+                slideAnim = out;
+                out.onfinish = () => {
+                    if (token !== slideToken) return;
+                    renderSlide();
+                    // Slide new image in from the opposite side
+                    const incoming = modalImg.animate(
+                        [{ transform: 'translateX(' + (dir * 110) + '%)' }, { transform: 'translateX(0)' }],
+                        { duration: SLIDE_MS, easing: 'ease-out' }
+                    );
+                    slideAnim = incoming;
+                    out.cancel();
+                    incoming.onfinish = () => {
+                        if (slideAnim === incoming) slideAnim = null;
+                    };
+                };
             };
-            loader.onload = reveal;
-            loader.onerror = reveal;
+            loader.onload = start;
+            loader.onerror = start;
             loader.src = slides[slideIndex];
         }
 
@@ -71,7 +118,8 @@ export function hydrate() {
             modalCounter.classList.toggle('hidden', !enabled);
             modalMedia.classList.toggle('aspect-video', !enabled);
             modalMedia.classList.toggle('aspect-[4/5]', enabled);
-            modalImg.classList.toggle('md:max-h-[70vh]', enabled);
+            carouselOn = enabled;
+            modalImg.classList.toggle('md:max-h-[70vh]', enabled && !maximized);
         }
 
         function openProjectModal(card) {
@@ -83,6 +131,7 @@ export function hydrate() {
             const link = card.getAttribute('data-link');
             const linkLabel = card.getAttribute('data-link-label') || 'Launch Project';
 
+            setMaximized(false);
             modalTag.textContent = '> ' + tag;
             modalTitle.textContent = title;
             modalWindowTitle.textContent = slugify(title);
@@ -119,6 +168,7 @@ export function hydrate() {
                 projectModal.classList.add('hidden');
                 projectModal.classList.remove('flex');
                 document.body.style.overflow = '';
+                setMaximized(false);
             }, 200);
         }
 
@@ -141,8 +191,8 @@ export function hydrate() {
         modalImg.addEventListener('error', () => {
             modalImg.style.opacity = '1';
         });
-        modalPrev.addEventListener('click', () => goToSlide(slideIndex - 1, true));
-        modalNext.addEventListener('click', () => goToSlide(slideIndex + 1, true));
+        modalPrev.addEventListener('click', () => goToSlide(slideIndex - 1, true, -1));
+        modalNext.addEventListener('click', () => goToSlide(slideIndex + 1, true, 1));
 
         let touchStartX = null;
         modalMedia.addEventListener('touchstart', (e) => {
@@ -152,10 +202,15 @@ export function hydrate() {
             if (touchStartX === null || slides.length < 2) return;
             const deltaX = e.changedTouches[0].clientX - touchStartX;
             touchStartX = null;
-            if (Math.abs(deltaX) > 40) goToSlide(slideIndex + (deltaX < 0 ? 1 : -1), true);
+            if (Math.abs(deltaX) > 40) goToSlide(slideIndex + (deltaX < 0 ? 1 : -1), true, deltaX < 0 ? 1 : -1);
         }, { passive: true });
 
         if (modalCloseBtn) modalCloseBtn.addEventListener('click', closeProjectModal);
+        if (modalMaxBtn) modalMaxBtn.addEventListener('click', () => setMaximized(!maximized));
+        if (modalTitleBar) modalTitleBar.addEventListener('dblclick', (e) => {
+            if (e.target.closest('button')) return;
+            setMaximized(!maximized);
+        });
         if (modalCloseBtn2) modalCloseBtn2.addEventListener('click', closeProjectModal);
         if (modalLink) modalLink.addEventListener('click', (e) => e.stopPropagation());
         if (projectModalBackdrop) projectModalBackdrop.addEventListener('click', closeProjectModal);
@@ -166,9 +221,9 @@ export function hydrate() {
             if (e.key === 'Escape') {
                 closeProjectModal();
             } else if (e.key === 'ArrowLeft' && slides.length > 1) {
-                goToSlide(slideIndex - 1, true);
+                goToSlide(slideIndex - 1, true, -1);
             } else if (e.key === 'ArrowRight' && slides.length > 1) {
-                goToSlide(slideIndex + 1, true);
+                goToSlide(slideIndex + 1, true, 1);
             }
         });
     }

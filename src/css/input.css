@@ -6,3 +6,14 @@
     --color-accent: #b45309;
     --color-secondary: #a3a3a3;
 }
+
+/* Scroll-reveal hooks (toggled by src/js/effects/reveal.js).
+   Kept outside @layer on purpose so they override utility classes such as
+   `transition-all duration-300` on the same element, exactly as before. */
+.reveal {
+    @apply opacity-0 transform-[translateY(30px)] transition-all duration-800 ease-[ease];
+}
+
+.reveal.active {
+    @apply opacity-100 transform-[translateY(0)];
+}
