@@ -614,6 +614,9 @@
   .inline-flex {
     display: inline-flex;
   }
+  .aspect-\[3\/4\] {
+    aspect-ratio: 3/4;
+  }
   .aspect-\[4\/3\] {
     aspect-ratio: 4/3;
   }
@@ -2051,6 +2054,12 @@
     .md\:col-span-3 {
       grid-column: span 3 / span 3;
     }
+    .md\:col-span-5 {
+      grid-column: span 5 / span 5;
+    }
+    .md\:col-span-7 {
+      grid-column: span 7 / span 7;
+    }
     .md\:mx-0 {
       margin-inline: 0;
     }
@@ -2075,6 +2084,9 @@
     .md\:max-w-5xl {
       max-width: var(--container-5xl);
     }
+    .md\:max-w-none {
+      max-width: none;
+    }
     .md\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -2089,6 +2101,9 @@
     }
     .md\:grid-cols-6 {
       grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .md\:grid-cols-12 {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
     }
     .md\:flex-row {
       flex-direction: row;
